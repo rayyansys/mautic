@@ -27,6 +27,11 @@ class IntegrationEntityModel extends FormModel
         return $this->integrationEntityRepository;
     }
 
+    public function getRepository(): IntegrationEntityRepository
+    {
+        return $this->integrationEntityRepository;
+    }
+
     public function logDataSync(IntegrationObject $integrationObject): void
     {
     }

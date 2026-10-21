@@ -326,6 +326,20 @@ abstract class CrmAbstractIntegration extends AbstractIntegration
     }
 
     /**
+     * Match integration data to Mautic lead fields for getMauticLead().
+     * Integrations that map fields per object (e.g. Zoho Leads vs Contacts) can override this to use $object.
+     *
+     * @param mixed   $data
+     * @param mixed[] $config
+     *
+     * @return mixed[]
+     */
+    protected function populateMauticLeadDataForObject($data, array $config, ?string $object): array
+    {
+        return $this->populateMauticLeadData($data, $config);
+    }
+
+    /**
      * Create or update existing Mautic lead from the integration's profile data.
      *
      * @param mixed       $data        Profile data from integration
@@ -347,7 +361,7 @@ abstract class CrmAbstractIntegration extends AbstractIntegration
         }
         $config = $this->mergeConfigToFeatureSettings([]);
         // Match that data with mapped lead fields
-        $matchedFields = $this->populateMauticLeadData($data, $config);
+        $matchedFields = $this->populateMauticLeadDataForObject($data, $config, $object);
 
         if (empty($matchedFields)) {
             return null;

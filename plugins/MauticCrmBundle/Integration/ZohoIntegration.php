@@ -542,6 +542,17 @@ final class ZohoIntegration extends CrmAbstractIntegration
     }
 
     /**
+     * @param mixed   $data
+     * @param mixed[] $config
+     *
+     * @return mixed[]
+     */
+    protected function populateMauticLeadDataForObject($data, array $config, ?string $object): array
+    {
+        return $this->populateMauticLeadData($data, $config, $object ?? 'Leads');
+    }
+
+    /**
      * @param array $data
      * @param array $config
      */
@@ -558,7 +569,7 @@ final class ZohoIntegration extends CrmAbstractIntegration
         }
         foreach ($aFields as $k => $v) {
             foreach ($data as $dk => $dv) {
-                if ($dk === $v['api_name']) {
+                if ($dk === $v['api_name'] && isset($config[$fieldsName][$k])) {
                     $matchedFields[$config[$fieldsName][$k]] = $dv;
                 }
             }
