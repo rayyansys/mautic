@@ -40,8 +40,20 @@ else
                 fwrite(STDERR, "mautic-setup: MAUTIC_CONFIG_PARAMETERS has no $k\n");
                 exit(1);
             }
-            echo "INSTALL_".strtoupper($k)."=".escapeshellarg((string) $p[$k])."\n";
+            echo "export INSTALL_".strtoupper($k)."=".escapeshellarg((string) $p[$k])."\n";
         }')"
+    # Refuse to install into a database that already has tables: that is a
+    # restored or existing installation whose config/local.php is missing, and
+    # the installer would overwrite it.
+    table_count="$(php -r '
+        $dsn = sprintf("mysql:host=%s;port=%s;dbname=%s", getenv("INSTALL_DB_HOST"), getenv("INSTALL_DB_PORT"), getenv("INSTALL_DB_NAME"));
+        $pdo = new PDO($dsn, getenv("INSTALL_DB_USER"), getenv("INSTALL_DB_PASSWORD"), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        echo $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()")->fetchColumn();')"
+    if [ "$table_count" != 0 ]; then
+        echo "mautic-setup: database $INSTALL_DB_NAME has $table_count tables but config/local.php is missing." >&2
+        echo "mautic-setup: restore config/local.php from the existing installation, then run this again." >&2
+        exit 1
+    fi
     # The installer must see an uninstalled kernel: MAUTIC_CONFIG_PARAMETERS
     # carries site_url, which on its own marks Mautic as installed.
     env -u MAUTIC_CONFIG_PARAMETERS php bin/console mautic:install "$INSTALL_SITE_URL" \
