@@ -72,4 +72,7 @@ else
 fi
 
 console mautic:plugins:reload
+# Create the queue table now: otherwise every worker tries to create it when it
+# starts, and all but one of them crash on the race.
+console messenger:setup-transports
 echo "mautic-setup: done"
