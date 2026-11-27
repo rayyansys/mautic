@@ -27,8 +27,9 @@ RUN set -eux; \
         libcurl4-openssl-dev libfreetype6-dev libicu-dev libjpeg62-turbo-dev \
         libpng-dev libwebp-dev libxml2-dev libzip-dev; \
     docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp; \
-    # OPcache is compiled into PHP 8.5, so it is not in this list.
-    docker-php-ext-install -j"$(nproc)" bcmath exif gd intl mysqli pdo_mysql sockets zip; \
+    # OPcache is compiled into PHP 8.5, so it is not in this list. pcntl lets
+    # messenger workers stop cleanly on SIGTERM instead of being killed mid-message.
+    docker-php-ext-install -j"$(nproc)" bcmath exif gd intl mysqli pcntl pdo_mysql sockets zip; \
     apt-mark auto '.*' > /dev/null; \
     [ -z "$savedAptMark" ] || apt-mark manual $savedAptMark; \
     find /usr/local/lib/php/extensions -type f -name '*.so' -exec ldd '{}' ';' \
