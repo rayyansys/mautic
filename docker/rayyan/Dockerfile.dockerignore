@@ -1,0 +1,33 @@
+# Build context filter for docker/rayyan/Dockerfile (BuildKit reads
+# <Dockerfile>.dockerignore next to the Dockerfile).
+.git
+.github
+.ddev
+.idea
+.vscode
+**/.DS_Store
+node_modules
+plugins/GrapesJsBuilderBundle/node_modules
+vendor
+bin/*
+!bin/console
+!bin/.htaccess
+var/cache/*
+var/logs/*
+var/tmp/*
+var/import/*
+var/spool/*
+var/sass/*
+var/dart-sass/*
+var/phpstan-cache/*
+config/local.php
+config/parameters_local.php
+media/files/*
+!media/files/.htaccess
+media/images/*
+!media/images/.htaccess
+.env.local
+.env.*.local
+tests
+*.md
+!LICENSE.txt

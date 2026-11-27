@@ -1,0 +1,63 @@
+#!/bin/sh
+# Installs Mautic on first run, otherwise applies database migrations, then
+# registers plugins. Meant to run once per release (for example, as a Helm hook
+# Job) with config/ mounted.
+#
+# Environment:
+#   MAUTIC_CONFIG_PARAMETERS  JSON with at least site_url, db_host, db_port,
+#                             db_name, db_user and db_password (the same value
+#                             the web, worker and cron containers get)
+#   MAUTIC_ADMIN_EMAIL, MAUTIC_ADMIN_PASSWORD   required for a fresh install
+#   MAUTIC_ADMIN_USERNAME (admin), MAUTIC_ADMIN_FIRSTNAME, MAUTIC_ADMIN_LASTNAME
+set -eu
+cd /var/www/html
+mautic-entrypoint true
+
+console() {
+    php bin/console --no-interaction "$@"
+}
+
+is_installed() {
+    [ -s config/local.php ] && php -r '
+        $parameters = [];
+        include "config/local.php";
+        exit(empty($parameters["site_url"]) ? 1 : 0);'
+}
+
+if is_installed; then
+    echo "mautic-setup: config/local.php found, applying migrations"
+    console doctrine:migrations:migrate --allow-no-migration
+else
+    echo "mautic-setup: no installation found, installing"
+    : "${MAUTIC_ADMIN_EMAIL:?MAUTIC_ADMIN_EMAIL is required for a fresh install}"
+    : "${MAUTIC_ADMIN_PASSWORD:?MAUTIC_ADMIN_PASSWORD is required for a fresh install}"
+    # Read the install settings from the JSON the other containers use, so there
+    # is a single source for them.
+    eval "$(php -r '
+        $p = json_decode(getenv("MAUTIC_CONFIG_PARAMETERS") ?: "{}", true, 512, JSON_THROW_ON_ERROR);
+        foreach (["site_url", "db_host", "db_port", "db_name", "db_user", "db_password"] as $k) {
+            if (!isset($p[$k]) || "" === (string) $p[$k]) {
+                fwrite(STDERR, "mautic-setup: MAUTIC_CONFIG_PARAMETERS has no $k\n");
+                exit(1);
+            }
+            echo "INSTALL_".strtoupper($k)."=".escapeshellarg((string) $p[$k])."\n";
+        }')"
+    # The installer must see an uninstalled kernel: MAUTIC_CONFIG_PARAMETERS
+    # carries site_url, which on its own marks Mautic as installed.
+    env -u MAUTIC_CONFIG_PARAMETERS php bin/console mautic:install "$INSTALL_SITE_URL" \
+        --no-interaction --force \
+        --db_driver=pdo_mysql \
+        --db_host="$INSTALL_DB_HOST" \
+        --db_port="$INSTALL_DB_PORT" \
+        --db_name="$INSTALL_DB_NAME" \
+        --db_user="$INSTALL_DB_USER" \
+        --db_password="$INSTALL_DB_PASSWORD" \
+        --admin_username="${MAUTIC_ADMIN_USERNAME:-admin}" \
+        --admin_firstname="${MAUTIC_ADMIN_FIRSTNAME:-Mautic}" \
+        --admin_lastname="${MAUTIC_ADMIN_LASTNAME:-Admin}" \
+        --admin_email="$MAUTIC_ADMIN_EMAIL" \
+        --admin_password="$MAUTIC_ADMIN_PASSWORD"
+fi
+
+console mautic:plugins:reload
+echo "mautic-setup: done"
