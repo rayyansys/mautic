@@ -41,6 +41,16 @@ trait ConfigAwareTrait
             $localParameters = array_merge($localParameters, $parameters);
         }
 
+        // Environment overrides, applied last as in ParameterLoader, so settings such as
+        // trusted_hosts and trusted_proxies behave the same whichever way they are set.
+        $envParameters = getenv('MAUTIC_CONFIG_PARAMETERS');
+        if ($envParameters) {
+            $decoded = json_decode($envParameters, true);
+            if (is_array($decoded)) {
+                $localParameters = array_merge($localParameters, $decoded);
+            }
+        }
+
         return $localParameters;
     }
 }
