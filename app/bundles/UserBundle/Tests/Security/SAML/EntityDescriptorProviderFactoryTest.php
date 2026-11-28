@@ -47,4 +47,31 @@ final class EntityDescriptorProviderFactoryTest extends TestCase
 
         $this->assertEquals($entityId, $entityDescriptor->getEntityID(), 'The entity ID should be set to the passed entity ID');
     }
+
+    public function testBuildWithAnEntityIdThatIsNotAUrl(): void
+    {
+        $router          = $this->createMock(RouterInterface::class);
+        $credentialStore = $this->createMock(CredentialStoreInterface::class);
+        $entityId        = 'api://00000000-0000-0000-0000-000000000000';
+        $samlRoute       = 'lightsaml_sp.login_check';
+
+        $router->expects($this->once())
+            ->method('generate')
+            ->with($samlRoute, [], RouterInterface::ABSOLUTE_URL)
+            ->willReturn('https://mautic.example.com/s/saml/login_check');
+
+        $credentialStore->method('getByEntityId')
+            ->with($entityId)
+            ->willReturn([$credential = $this->createMock(X509Credential::class)]);
+        $credential->method('getCertificate')->willReturn(new X509Certificate());
+
+        $entityDescriptor = EntityDescriptorProviderFactory::build($entityId, $router, $samlRoute, $credentialStore)->get();
+
+        $this->assertCount(
+            1,
+            $entityDescriptor->getFirstSpSsoDescriptor()->getAllAssertionConsumerServicesByUrl('https://mautic.example.com/s/saml/login_check'),
+            'The assertion consumer service should use the site URL when the entity ID is not a URL.'
+        );
+        $this->assertSame($entityId, $entityDescriptor->getEntityID());
+    }
 }

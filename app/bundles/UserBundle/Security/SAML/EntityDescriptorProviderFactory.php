@@ -19,11 +19,18 @@ final class EntityDescriptorProviderFactory
     ): SimpleEntityDescriptorBuilder {
         /** @var X509Credential[] $arrOwnCredentials */
         $arrOwnCredentials = $ownCredentialStore->getByEntityId($ownEntityId);
-        $route             = $routeName ? $router->generate($routeName, [], RouterInterface::ABSOLUTE_PATH) : '';
+        $acsUrl            = '';
+        if ($routeName) {
+            $acsUrl = preg_match('#^https?://#i', $ownEntityId)
+                ? sprintf('%s%s', $ownEntityId, $router->generate($routeName, [], RouterInterface::ABSOLUTE_PATH))
+                // An entity ID that is not a URL (such as api://<app id>, which Entra ID requires when
+                // the site's domain is not verified in the tenant) cannot prefix the endpoint path.
+                : $router->generate($routeName, [], RouterInterface::ABSOLUTE_URL);
+        }
 
         return new SimpleEntityDescriptorBuilder(
             $ownEntityId,
-            $route ? sprintf('%s%s', $ownEntityId, $route) : '',
+            $acsUrl,
             '',
             $arrOwnCredentials[0]->getCertificate()
         );
