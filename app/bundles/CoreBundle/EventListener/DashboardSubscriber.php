@@ -61,7 +61,15 @@ final class DashboardSubscriber extends MainDashboardSubscriber
             $logs   = $this->auditLogModel->getLogForObject(null, null, null, $limit);
 
             // Get names of log's items
+            // Rayyan: entries about contacts only for users who may view them.
+            $canViewContacts = $this->security->isAdmin() || $this->security->isGranted('lead:leads:viewother');
+
             foreach ($logs as $key => &$log) {
+                if (!$canViewContacts && 'lead' === ($log['bundle'] ?? null)) {
+                    unset($logs[$key]);
+                    continue;
+                }
+
                 if (!isset($log['bundle'], $log['object'], $log['objectId'])) {
                     continue;
                 }

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Installs Mautic on first run, otherwise applies database migrations, then
-# registers plugins. Meant to run once per release (for example, as a Helm hook
+# registers plugins, creates the queue table and syncs configured roles. Meant to run once per release (for example, as a Helm hook
 # Job) with config/ mounted.
 #
 # Environment:
@@ -9,6 +9,9 @@
 #                             the web, worker and cron containers get)
 #   MAUTIC_ADMIN_EMAIL, MAUTIC_ADMIN_PASSWORD   required for a fresh install
 #   MAUTIC_ADMIN_USERNAME (admin), MAUTIC_ADMIN_FIRSTNAME, MAUTIC_ADMIN_LASTNAME
+#   MAUTIC_ROLES              optional JSON of roles to create or update by
+#                             name (bin/console mautic:roles:sync)
+#   MAUTIC_DB_SSL_CA          optional CA bundle: connect to the database over TLS
 set -eu
 cd /var/www/html
 mautic-entrypoint true
@@ -79,4 +82,8 @@ console mautic:plugins:reload
 # Create the queue table now: otherwise every worker tries to create it when it
 # starts, and all but one of them crash on the race.
 console messenger:setup-transports
+# Roles defined in configuration (JSON, matched by name).
+if [ -n "${MAUTIC_ROLES:-}" ]; then
+    console mautic:roles:sync
+fi
 echo "mautic-setup: done"

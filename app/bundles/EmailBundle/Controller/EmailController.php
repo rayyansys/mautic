@@ -723,6 +723,12 @@ final class EmailController extends FormController
             'email:emails:editother',
             $entity->getCreatedBy()
         )
+            // Rayyan: a published email is live; changing it needs publish rights.
+            || ($entity->isPublished() && !$this->security->hasEntityAccess(
+                'email:emails:publishown',
+                'email:emails:publishother',
+                $entity->getCreatedBy()
+            ))
         ) {
             $this->throwAccessDenied();
         } elseif ($model->isLocked($entity)) {
@@ -1468,10 +1474,16 @@ final class EmailController extends FormController
             );
         }
 
+        // Rayyan: sending to segments needs publish rights, not only view.
         if ('template' == $entity->getEmailType()
             || !$this->security->hasEntityAccess(
                 'email:emails:viewown',
                 'email:emails:viewother',
+                $entity->getCreatedBy()
+            )
+            || !$this->security->hasEntityAccess(
+                'email:emails:publishown',
+                'email:emails:publishother',
                 $entity->getCreatedBy()
             )
         ) {

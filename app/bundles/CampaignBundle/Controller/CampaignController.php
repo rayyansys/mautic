@@ -1467,4 +1467,18 @@ class CampaignController extends AbstractStandardFormController
 
         return $campaignLogCountsProcessed;
     }
+
+    /**
+     * Rayyan: a published campaign is live; changing it needs publish rights.
+     */
+    protected function checkActionPermission($action, $entity = null, $objectId = null)
+    {
+        if ('edit' === $action && $entity instanceof Campaign && $entity->isPublished()
+            && !$this->security->hasEntityAccess('campaign:campaigns:publishown', 'campaign:campaigns:publishother', $entity->getCreatedBy())
+        ) {
+            return false;
+        }
+
+        return parent::checkActionPermission($action, $entity, $objectId);
+    }
 }
