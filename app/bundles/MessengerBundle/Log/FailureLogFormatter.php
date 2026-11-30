@@ -21,7 +21,9 @@ final class FailureLogFormatter implements FormatterInterface
         $exception = $context['exception'] ?? null;
         $error     = $exception instanceof \Throwable ? $exception::class : null;
 
-        $message = preg_replace('/ Error: "\{error\}"$/', '', $record->message);
+        // The error text goes whether the message still has its {error}
+        // placeholder or a processor has already filled it in.
+        $message = preg_replace('/ Error: ".*"$/s', '', $record->message);
         $message = preg_replace_callback(
             '/\{(class|retryCount|delay|message_id)\}/',
             static fn (array $m): string => (string) ($context[$m[1]] ?? ''),

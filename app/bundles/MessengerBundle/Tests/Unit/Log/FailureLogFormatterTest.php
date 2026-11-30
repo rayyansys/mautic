@@ -55,4 +55,22 @@ final class FailureLogFormatterTest extends TestCase
         $this->assertSame('Error thrown while handling message X. Sending for retry #1 using 1000 ms delay.', $data['message']);
         $this->assertArrayNotHasKey('removed', $data);
     }
+
+    public function testItDropsErrorTextAlreadyFilledIntoTheMessage(): void
+    {
+        $record = new LogRecord(
+            new \DateTimeImmutable(),
+            'messenger',
+            Level::Critical,
+            'Error thrown while handling message X. Removing from transport after 3 retries. Error: "Rejected: "someone@example.com" is blocked."',
+            ['class' => 'X', 'retryCount' => 3, 'exception' => new \RuntimeException('Rejected: "someone@example.com" is blocked.')]
+        );
+
+        $line = (new FailureLogFormatter())->format($record);
+        $data = json_decode($line, true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertStringNotContainsString('someone@example.com', $line);
+        $this->assertSame('Error thrown while handling message X. Removing from transport after 3 retries.', $data['message']);
+        $this->assertTrue($data['removed']);
+    }
 }
