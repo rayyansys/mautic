@@ -55,6 +55,15 @@ $container->loadFromExtension('monolog', [
                 'mautic',
             ],
         ],
+        // Rayyan: Messenger retries and removed messages on stderr, one JSON
+        // line each, so container log collection can count them.
+        'messenger_stderr' => [
+            'type'      => 'stream',
+            'path'      => 'php://stderr',
+            'level'     => 'warning',
+            'channels'  => ['messenger'],
+            'formatter' => Mautic\MessengerBundle\Log\FailureLogFormatter::class,
+        ],
     ],
 ]);
 

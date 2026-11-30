@@ -169,6 +169,16 @@ $connectionSettings = [
     'options'        => [PDO::ATTR_STRINGIFY_FETCHES => true], // @see https://www.php.net/manual/en/migration81.incompatible.php#migration81.incompatible.pdo.mysql
 ];
 
+// Rayyan: connect over TLS, verifying the server against this CA bundle
+// (for example Amazon RDS's), when MAUTIC_DB_SSL_CA names one.
+$dbSslOptions = [];
+if ($dbSslCa = getenv('MAUTIC_DB_SSL_CA')) {
+    $dbSslOptions = class_exists('Pdo\Mysql')
+        ? [Pdo\Mysql::ATTR_SSL_CA => $dbSslCa, Pdo\Mysql::ATTR_SSL_VERIFY_SERVER_CERT => true]
+        : [PDO::MYSQL_ATTR_SSL_CA => $dbSslCa, PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT => true];
+    $connectionSettings['options'] += $dbSslOptions;
+}
+
 if (!empty($localConfigParameterBag->get('db_host_ro'))) {
     $connectionSettings['wrapper_class']   = Mautic\CoreBundle\Doctrine\Connection\PrimaryReadReplicaConnectionWrapper::class;
     $connectionSettings['keep_replica']    = true;
@@ -180,6 +190,7 @@ if (!empty($localConfigParameterBag->get('db_host_ro'))) {
             'user'                  => '%mautic.db_user%',
             'password'              => '%mautic.db_password%',
             'charset'               => 'utf8mb4',
+            'options'               => $dbSslOptions,
         ],
     ];
 }
@@ -196,7 +207,7 @@ $container->loadFromExtension('doctrine', [
                 'options' => [
                     $unbufferedQueryConstant    => false,
                     PDO::ATTR_STRINGIFY_FETCHES => true, // @see https://www.php.net/manual/en/migration81.incompatible.php#migration81.incompatible.pdo.mysql
-                ],
+                ] + $dbSslOptions,
             ]),
         ],
         'types'    => [

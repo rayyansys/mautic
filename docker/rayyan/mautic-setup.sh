@@ -47,7 +47,11 @@ else
     # the installer would overwrite it.
     table_count="$(php -r '
         $dsn = sprintf("mysql:host=%s;port=%s;dbname=%s", getenv("INSTALL_DB_HOST"), getenv("INSTALL_DB_PORT"), getenv("INSTALL_DB_NAME"));
-        $pdo = new PDO($dsn, getenv("INSTALL_DB_USER"), getenv("INSTALL_DB_PASSWORD"), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $options = [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION];
+        if ($ca = getenv("MAUTIC_DB_SSL_CA")) {
+            $options += [Pdo\Mysql::ATTR_SSL_CA => $ca, Pdo\Mysql::ATTR_SSL_VERIFY_SERVER_CERT => true];
+        }
+        $pdo = new PDO($dsn, getenv("INSTALL_DB_USER"), getenv("INSTALL_DB_PASSWORD"), $options);
         echo $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()")->fetchColumn();')"
     if [ "$table_count" != 0 ]; then
         echo "mautic-setup: database $INSTALL_DB_NAME has $table_count tables but config/local.php is missing." >&2
