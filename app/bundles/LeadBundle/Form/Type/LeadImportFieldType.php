@@ -32,7 +32,17 @@ final class LeadImportFieldType extends AbstractType
             $choices[$optionGroup] = array_flip($fields);
         }
 
+        $matched = [];
         foreach ($options['import_fields'] as $field => $label) {
+            $default = $this->getDefaultValue($field, $options['import_fields'], $options['all_fields']);
+            // A field can be matched by one column only; later columns are left for the user.
+            if (null !== $default && isset($matched[$default])) {
+                $default = null;
+            }
+            if (null !== $default) {
+                $matched[$default] = true;
+            }
+
             $builder->add(
                 $field,
                 ChoiceType::class,
@@ -42,7 +52,7 @@ final class LeadImportFieldType extends AbstractType
                     'required'   => false,
                     'label_attr' => ['class' => 'control-label'],
                     'attr'       => ['class' => 'form-control'],
-                    'data'       => $this->getDefaultValue($field, $options['import_fields']),
+                    'data'       => $default,
                 ]
             );
         }
@@ -178,12 +188,59 @@ final class LeadImportFieldType extends AbstractType
     }
 
     /**
-     * @param string $fieldName
+     * Picks the field a column is matched to before the user changes anything.
      *
-     * @return string
+     * A header that is a field alias is matched to that field, as before. Otherwise the header is
+     * compared with the alias and the label of the object's own fields (the first group), ignoring
+     * case, spaces and punctuation, so "First Name", "first_name" and "FIRSTNAME" all match firstname.
+     *
+     * @param string                               $fieldName
+     * @param array<string, string>                $importFields column field name => header
+     * @param array<string, array<string, string>> $allFields    group => [alias => label]
+     *
+     * @return string|null
      */
-    public function getDefaultValue($fieldName, array $importFields)
+    public function getDefaultValue($fieldName, array $importFields, array $allFields = [])
     {
-        return $importFields[$fieldName] ?? null;
+        $header = $importFields[$fieldName] ?? null;
+        if (null === $header) {
+            return null;
+        }
+
+        foreach ($allFields as $fields) {
+            if (array_key_exists($header, $fields)) {
+                return $header;
+            }
+        }
+
+        $ownFields = reset($allFields);
+        if (!is_array($ownFields)) {
+            // Without the field list, keep the old behaviour of offering the header itself.
+            return [] === $allFields ? $header : null;
+        }
+
+        $wanted = $this->normalize($header);
+        if ('' === $wanted) {
+            return null;
+        }
+
+        foreach ($ownFields as $alias => $label) {
+            if ($this->normalize((string) $alias) === $wanted) {
+                return (string) $alias;
+            }
+        }
+
+        foreach ($ownFields as $alias => $label) {
+            if ($this->normalize($this->translator->trans((string) $label)) === $wanted) {
+                return (string) $alias;
+            }
+        }
+
+        return null;
+    }
+
+    private function normalize(string $text): string
+    {
+        return (string) preg_replace('/[^a-z0-9]/', '', mb_strtolower($text));
     }
 }
